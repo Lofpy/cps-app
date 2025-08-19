@@ -1,0 +1,187 @@
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --muted: #a8b3cf;
+  --primary: #6aa8ff;
+  --accent: #9bdb6f;
+  --danger: #ff6a6a;
+  --border: #262b36;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+  background: radial-gradient(1200px 800px at 20% -10%, #171a21, #0f1115);
+  color: #e6ecff;
+  user-select: none; /* 測定中の選択でCPS低下防止 */
+}
+
+a { color: var(--primary); text-decoration: none; }
+
+.container {
+  max-width: 1100px;
+  margin: 24px auto;
+  padding: 16px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.brand { font-size: 20px; font-weight: 700; letter-spacing: .3px; opacity: .95; }
+
+.modes {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.modeBtn {
+  padding: 10px 14px;
+  background: #141821;
+  border: 1px solid var(--border);
+  color: #c7d1eb;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.modeBtn[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(106,168,255,.15) inset;
+  color: #e6ecff;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 260px 1fr 260px;
+  gap: 16px;
+  align-items: stretch;
+}
+
+/* 左: ステータス / 中央: クリック領域 / 右: コントロール */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  min-height: 520px; /* 高さ固定でレイアウトブレ防止 */
+}
+
+.sectionTitle {
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: .2px;
+  margin-bottom: 8px;
+}
+
+.statBox {
+  background: #11141a;
+  border: 1px dashed #30384a;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.statValue {
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.controls .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.input {
+  background: #0f131a;
+  border: 1px solid var(--border);
+  color: #e6ecff;
+  border-radius: 10px;
+  padding: 10px 12px;
+  width: 100%;
+}
+.label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 8px 0 4px;
+}
+.btn {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #121722;
+  color: #dfe8ff;
+  cursor: pointer;
+}
+.btn.primary { border-color: var(--primary); }
+.btn.accent  { border-color: var(--accent); }
+.btn.danger  { border-color: var(--danger); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.clickWrap {
+  /* クリック領域が常に同じ場所＆サイズ */
+  display: grid;
+  place-items: center;
+  height: 100%;
+  position: relative;
+}
+.clickArea {
+  width: 420px;
+  height: 420px;
+  max-width: 100%;
+  aspect-ratio: 1/1;
+  border-radius: 24px;
+  border: 2px solid #2d3648;
+  background: linear-gradient(180deg, #111622, #0d121b);
+  outline: none;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  letter-spacing: .3px;
+  color: #cbd8ff;
+  cursor: pointer;
+  touch-action: none;     /* スクロール/ピンチ無効 */
+}
+.clickArea.disabled {
+  opacity: .6;
+  cursor: default;
+  pointer-events: none;
+}
+.countOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 64px;
+  font-weight: 900;
+  color: #e6ecff;
+  text-shadow: 0 6px 40px rgba(0,0,0,.6);
+  pointer-events: none;
+}
+
+.note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.leaderboard {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+.leaderboard th, .leaderboard td {
+  border-bottom: 1px solid #242a35;
+  padding: 8px 6px;
+  text-align: left;
+  font-size: 13px;
+}
+.leaderboard th { color: #9fb2de; font-weight: 600; }
+.badge { font-size: 11px; color: #8aa5ff; border:1px solid #2d3a5d; padding:2px 6px; border-radius:999px; }
+
+.resultRow { display:flex; align-items:center; gap:12px; margin-top:10px; }
