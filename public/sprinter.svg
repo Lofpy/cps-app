@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 244" fill="#fffdf6" stroke="#1c1b17" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <g id="shoe">
+      <path d="M-13-11Q-11-16 8-14L9-23H-6L-9-14"/>
+      <path d="M-16-13Q-2-18 11-17C16-17 17-10 13-9L-13-5Q-18-5-16-13Z"/>
+      <path d="M-20 22C-20 4-20-8-15-9L6-9C11-16 15-16 19-11L27-4C51-14 63 5 60 19Q41 27-20 22Z" fill="#1c1b17"/>
+      <path d="M31 17C30 5 36-3 43-4C54-4 61 7 60 17Z" stroke="none"/>
+      <path d="M-20 15Q26 20 59 12Q63 12 62 19C62 25 12 28-20 24Q-23 19-20 15Z"/>
+      <path d="M-15 11L1-2L-5 10H-1L13-1L7 12Z" stroke="none"/>
+      <path d="M15 0L20-5M22 4L28 0" stroke="#fffdf6" stroke-width="3"/>
+    </g>
+  </defs>
+  <g fill="#1c1b17" stroke="none">
+    <ellipse cx="215" cy="230" rx="89" ry="4"/>
+    <path d="M6 106L81 104L80 107ZM40 115L70 114V117ZM112 73L162 72L160 75ZM29 197L70 195L69 199ZM12 183L64 181V184ZM25 74L78 73L75 76Z"/>
+  </g>
+  <!-- Mouse cable and USB connector -->
+  <path d="M239 46C248 9 189 7 155 34C118 64 104 32 121 21C149 3 160 60 96 51L75 45" fill="none" stroke-width="5"/>
+  <g transform="translate(76 45) rotate(13)">
+    <path d="M-29-7H-48V6H-29Z" stroke-width="3"/>
+    <path d="M-43-2h4M-43 2h4" stroke-width="2"/>
+    <path d="M-2-6H5V5H-2Z"/>
+    <rect x="-30" y="-10" width="28" height="20" rx="4" fill="#1c1b17"/>
+    <path d="M-23-5H-9" stroke="#fffdf6" stroke-width="2.5"/>
+  </g>
+  <!-- Rubber hose legs -->
+  <path d="M197 152Q168 212 120 178M223 149C241 156 253 205 292 155" fill="none" stroke-width="15"/>
+  <use href="#shoe" transform="translate(105 180) rotate(84) scale(.9)"/>
+  <use href="#shoe" transform="translate(306 168) rotate(-43) scale(1.08)"/>
+  <!-- Leading arm -->
+  <path d="M249 117Q293 150 311 101" stroke-width="13" fill="none"/>
+  <g transform="translate(312 102) rotate(23)">
+    <rect x="-16" y="-7" width="32" height="13" rx="6"/>
+    <path d="M-13-5C-29-11-31-33-18-36C-16-47-5-49 0-44C6-50 17-45 17-39C25-40 30-31 26-25C31-18 26-11 13-6Q1-9-13-5Z"/>
+    <path d="M-18-36C4-35 8-28 2-23Q-4-20-10-25M-5-22Q-1-20-1-14M4-27L9-32M16-23L20-26" fill="none" stroke-width="3"/>
+  </g>
+  <!-- Casing -->
+  <g transform="rotate(18 215 103)">
+    <path d="M216 34C259 34 271 60 269 104C268 152 255 170 212 170C168 170 150 147 157 103C163 62 176 34 216 34Z" stroke-width="5"/>
+    <path d="M202 36C159 56 160 156 184 164C158 154 148 133 161 83C167 60 178 42 202 36Z" fill="#1c1b17" stroke="none"/>
+    <path d="M163 85Q213 74 268 82M224 35V79"/>
+    <rect x="217" y="51" width="14" height="23" rx="7" fill="#1c1b17"/>
+    <path d="M222 57V64" stroke="#fffdf6" stroke-width="2"/>
+    <g fill="#1c1b17" stroke="none">
+      <ellipse cx="217" cy="103" rx="5.6" ry="13"/>
+      <ellipse cx="244" cy="103" rx="5.6" ry="13"/>
+      <path d="M207 122Q228 134 251 117C250 151 220 159 207 122Z"/>
+    </g>
+    <path d="M211 124Q231 132 247 121Q244 129 237 130Q221 136 211 124Z" stroke="none"/>
+    <path d="M224 141Q232 133 241 138Q234 147 224 141Z" fill="#ffda41" stroke="none"/>
+    <path d="M204 125L209 119M248 115L254 119" stroke-width="3"/>
+    <path d="M193 113l3-5M199 114l3-5M255 106l3-5" stroke-width="2.5"/>
+  </g>
+  <!-- Trailing arm -->
+  <path d="M176 119C155 73 110 81 88 111" stroke-width="13" fill="none"/>
+  <path d="M166 115Q174 110 182 114" fill="none" stroke-width="3"/>
+  <g transform="translate(88 113) rotate(25)">
+    <rect x="-15" y="-7" width="32" height="14" rx="6"/>
+    <path d="M-12 4C-25 10-29 22-20 30C-20 39-11 42-6 40C-3 46 7 46 12 40C18 40 22 36 22 30Q33 20 14 5Q1 9-12 4Z"/>
+    <path d="M22 30Q16 33 10 25L5 21M-6 40L-6 33M-16 33L-16 28M9 24L13 19" stroke-width="3" fill="none"/>
+  </g>
+  <path d="M296 55L294 39M310 48L318 30M328 51L342 42" stroke-width="4.5"/>
+</svg>
