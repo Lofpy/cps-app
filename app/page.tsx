@@ -1,435 +1,203 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useReducer, useState } from 'react';
+import { CheckCircle2, Play, RotateCcw, Square } from 'lucide-react';
+import { Masthead } from './masthead';
+import { Leaderboard, ScoreForm, type Registration } from './leaderboard';
+import { averageCps, idle, measure } from './lib/measurement';
+import { RANKED_COUNTDOWN_SEC, RANKED_DURATION_MS } from './lib/scores';
 
-type Mode = 'practice' | 'casual' | 'ranked';
-type Phase = 'setup' | 'prestart' | 'countdown' | 'running' | 'finished';
+const modes = [
+  { id: 'practice', label: '練習' },
+  { id: 'casual', label: 'フリープレイ' },
+  { id: 'ranked', label: 'ランキング' },
+] as const;
+type Mode = typeof modes[number]['id'];
 
-type ScoreRow = {
-  id: number;
-  name: string;
-  cps: number;         // 平均CPS（= totalClicks / durationSec）
-  clicks: number;
-  durationMs: number;
-  createdAt: string;   // ISO
-};
+const gaugeMax = 20;
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
+const Gauge = memo(function Gauge({ cps }: { cps: number }) {
+  return (
+    <div className="gauge" aria-hidden="true">
+      {Array.from({ length: gaugeMax * 2 + 1 }, (_, index) => (
+        <i key={index} data-label={index % 10 === 0 ? index / 2 : undefined}
+          className={index / 2 < cps ? 'lit' : undefined} />
+      ))}
+    </div>
+  );
+});
 
 export default function Page() {
   const [mode, setMode] = useState<Mode>('practice');
-
-  // ---- 共通状態 ----
-  const [phase, setPhase] = useState<Phase>('setup');
-  const [running, setRunning] = useState(false);
-
-  const [countdown, setCountdown] = useState<number>(0); // 秒（丸め表示）
-  const [remainingMs, setRemainingMs] = useState<number>(0);
-
-  const [clicks, setClicks] = useState(0);
-  const clickTimesRef = useRef<number[]>([]); // ms timestamps for last 1s
-  const [cps, setCps] = useState(0);
-
-  // ---- Casual設定 ----
-  const [casualDurationSec, setCasualDurationSec] = useState<number>(10);
-  const [casualCdSec, setCasualCdSec] = useState<number>(3);
-
-  // ---- Ranked固定 ----
-  const RANKED_DURATION_SEC = 10;
-  const RANKED_CD_SEC = 3;
-
-  // ---- Leaderboard ----
-  const [lb, setLb] = useState<ScoreRow[]>([]);
-  const [name, setName] = useState<string>('');
+  const [seconds, setSeconds] = useState('10');
+  const [delay, setDelay] = useState('3');
+  const [run, dispatch] = useReducer(measure, idle);
+  const [saved, setSaved] = useState<Registration | null>(null);
   const [saving, setSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string>('');
 
-  const nowMs = () => performance.now();
+  const practice = mode === 'practice';
+  const ranked = mode === 'ranked';
+  const running = run.phase === 'running';
+  const counting = run.phase === 'countdown';
+  const finished = run.phase === 'finished';
+  const active = running || counting;
 
-  // CPS更新：10ms毎
+  const durationMs = practice ? null : ranked ? RANKED_DURATION_MS : Number(seconds) * 1000;
+  const delaySec = practice ? 0 : ranked ? RANKED_COUNTDOWN_SEC : Number(delay);
+  const valid = mode !== 'casual' || (
+    Number.isInteger(Number(seconds)) && Number(seconds) >= 1 && Number(seconds) <= 600 &&
+    delay !== '' && Number.isInteger(delaySec) && delaySec >= 0 && delaySec <= 10
+  );
+
   useEffect(() => {
-    const t = setInterval(() => {
-      const now = nowMs();
-      const arr = clickTimesRef.current;
-      // 直近1秒を維持
-      while (arr.length && arr[0] < now - 1000) arr.shift();
-      setCps(arr.length);
-    }, 10);
-    return () => clearInterval(t);
+    if (!active) return;
+    const timer = setInterval(() => dispatch({ type: 'tick', now: performance.now() }), 40);
+    return () => clearInterval(timer);
+  }, [active]);
+
+  function reset() {
+    dispatch({ type: 'reset' });
+    setSaved(null);
+  }
+
+  const challenge = useCallback(() => {
+    reset();
+    setMode('ranked');
+    window.scrollTo({ top: 0 });
   }, []);
 
-  // 残り時間タイマー
-  const endTimeRef = useRef<number | null>(null);
-  const cdEndRef = useRef<number | null>(null);
-
- useEffect(() => {
-  if (phase !== 'countdown') return;
-  const tick = () => {
-    const now = performance.now();
-    const leftMs = Math.max(0, (cdEndRef.current ?? now) - now);
-    setCountdown(Math.ceil(leftMs / 1000));
-    if (leftMs <= 0) {
-      startRunInternal();
+  function changeMode(next: Mode) {
+    if (mode !== next && !saving) {
+      reset();
+      setMode(next);
     }
-  };
-  const id = setInterval(tick, 50);
-  return () => clearInterval(id);
-}, [phase]);
+  }
 
-      // 測定中
-useEffect(() => {
-  if (phase !== 'running') return;
-  const tick = () => {
-    if (!endTimeRef.current) return;
-    const now = performance.now();
-    const leftMs = Math.max(0, endTimeRef.current - now);
-    setRemainingMs(leftMs);
-    if (leftMs <= 0) {
-      finishRun();
-    }
-  };
-  const id = setInterval(tick, 50);
-  return () => clearInterval(id);
-}, [phase]);
+  function start(firstClick = false) {
+    if (!valid || active || saving) return;
+    setSaved(null);
+    dispatch({ type: 'start', now: performance.now(), durationMs, delaySec, firstClick });
+  }
 
-  // モード切替時は初期化
-  const resetAll = useCallback(() => {
-    setPhase(mode === 'ranked' ? 'prestart' : 'setup');
-    setRunning(false);
-    setCountdown(0);
-    setRemainingMs(0);
-    setClicks(0);
-    clickTimesRef.current = [];
-    setErrorMsg('');
-  }, [mode]);
+  function hit() {
+    if (run.phase === 'idle') start(true);
+    else dispatch({ type: 'click', now: performance.now() });
+  }
 
-  useEffect(() => {
-    resetAll();
-  }, [mode, resetAll]);
+  const elapsed = Math.max(0, run.now - run.startsAt);
+  const time = practice ? elapsed : (run.durationMs ?? durationMs ?? 0) - elapsed;
+  const average = averageCps(run).toFixed(2);
 
-  // Rankedは事前にLB表示
-  useEffect(() => {
-    if (mode === 'ranked') {
-      fetch(`${API_BASE}/api/scores/top?limit=15`)
-        .then(r => r.json())
-        .then(setLb)
-        .catch(() => setLb([]));
-    }
-  }, [mode]);
-
-  // 計測の内部開始
-  const startRunInternal = () => {
-    setPhase('running');
-    setRunning(true);
-    setClicks(0);
-    clickTimesRef.current = [];
-
-    const durationSec =
-      mode === 'practice'
-        ? Number.POSITIVE_INFINITY
-        : mode === 'casual'
-          ? Math.max(1, Math.floor(casualDurationSec))
-          : RANKED_DURATION_SEC;
-
-    endTimeRef.current = Number.isFinite(durationSec)
-      ? nowMs() + durationSec * 1000
-      : null;
-
-    if (!Number.isFinite(durationSec)) {
-      setRemainingMs(Number.POSITIVE_INFINITY);
-    }
-  };
-
-  // 計測の外部開始（カウントダウン含む）
-  const startRun = () => {
-    setErrorMsg('');
-
-    const cdSec =
-      mode === 'practice'
-        ? 0
-        : mode === 'casual'
-          ? Math.max(0, Math.floor(casualCdSec))
-          : RANKED_CD_SEC;
-
-    if (cdSec > 0) {
-      setPhase('countdown');
-      cdEndRef.current = nowMs() + cdSec * 1000;
-      setCountdown(cdSec);
-    } else {
-      startRunInternal();
-    }
-  };
-
-  const finishRun = () => {
-    setRunning(false);
-    setPhase('finished');
-    endTimeRef.current = null;
-
-    // Ranked終了時は即座にLB再取得（登録前の一覧更新）
-    if (mode === 'ranked') {
-      fetch(`${API_BASE}/api/scores/top?limit=15`)
-        .then(r => r.json())
-        .then(setLb)
-        .catch(() => {});
-    }
-  };
-
-  const retry = () => resetAll();
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    // 測定中のみカウント
-    if (!running || phase !== 'running') return;
-    e.preventDefault();
-    e.stopPropagation();
-
-    setClicks(prev => prev + 1);
-    const t = nowMs();
-    clickTimesRef.current.push(t);
-    // 1秒窓を維持
-    const arr = clickTimesRef.current;
-    while (arr.length && arr[0] < t - 1000) arr.shift();
-  };
-
-  const avgCps = useMemo(() => {
-    const durSec =
-      phase === 'finished'
-        ? (
-            mode === 'practice'
-              ? (Number.isFinite(remainingMs) ? 0 : 0) // practiceは∞なので平均はtotal/実計測時間にしたいが、ここでは表示時に計算
-              : mode === 'casual'
-                ? Math.max(1, Math.floor(casualDurationSec))
-                : RANKED_DURATION_SEC
-          )
-        : (remainingMs && Number.isFinite(remainingMs))
-            ? ((endTimeRef.current ? (endTimeRef.current - (endTimeRef.current - remainingMs)) : 0) / 1000)
-            : 0;
-    if (mode === 'practice') {
-      // practiceは実計測時間から算出
-      // 残り無限なので clicks / 経過時間 を算出する
-      // 経過時間は「開始時刻＝（endTime不在のため）running開始時に基準がない」→簡易に近似: クリック配列最初の時刻から最後まで
-      const arr = clickTimesRef.current;
-      if (phase !== 'finished' || arr.length < 2) return 0;
-      const elapsed = (arr[arr.length - 1] - arr[0]) / 1000;
-      return elapsed > 0 ? +(clicks / elapsed).toFixed(2) : 0;
-    }
-    const duration = (mode === 'casual') ? Math.max(1, Math.floor(casualDurationSec))
-                     : (mode === 'ranked') ? RANKED_DURATION_SEC
-                     : 0;
-    return duration > 0 ? +(clicks / duration).toFixed(2) : 0;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, clicks, remainingMs, mode, casualDurationSec]);
-
-  const remainingLabel = useMemo(() => {
-    if (mode === 'practice') return '—';
-    if (!Number.isFinite(remainingMs)) return '—';
-    const sec = Math.max(0, Math.ceil(remainingMs / 1000));
-    return `${sec}s`;
-  }, [remainingMs, mode]);
-
-  const canStart =
-    phase === 'setup' || phase === 'prestart' || phase === 'finished';
-
-  const showLb = mode === 'ranked' && (phase === 'prestart' || phase === 'finished');
-
-  const onSaveScore = async () => {
-    if (!name || name.trim().length < 1) {
-      setErrorMsg('名前を入力してください');
-      return;
-    }
-    setSaving(true);
-    setErrorMsg('');
-    try {
-      const res = await fetch(`${API_BASE}/api/scores`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: name.trim().slice(0, 20),
-          cps: avgCps,
-          clicks,
-          durationMs: RANKED_DURATION_SEC * 1000
-        })
-      });
-      if (!res.ok) {
-        throw new Error(`保存に失敗しました (${res.status})`);
-      }
-      setName('');
-      // 保存後にLB更新
-      const list = await fetch(`${API_BASE}/api/scores/top?limit=15`).then(r => r.json());
-      setLb(list);
-    } catch (e: any) {
-      setErrorMsg(e.message ?? '保存に失敗しました');
-    } finally {
-      setSaving(false);
-    }
-  };
+  const currentCps = finished ? average : run.recent.length.toFixed(1);
 
   return (
-    <div className="container" onContextMenu={e => e.preventDefault()}>
-      <header className="header">
-        <div className="brand">CPS測定アプリ</div>
-        <div className="modes" role="tablist" aria-label="モード">
-          {(['practice','casual','ranked'] as Mode[]).map(m => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              aria-pressed={mode === m}
-              className="modeBtn"
-              onClick={() => setMode(m)}
-              title={m}
-            >
-              {m === 'practice' && '練習'}
-              {m === 'casual' && 'フリープレイ'}
-              {m === 'ranked' && 'ランキング'}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      <main className="layout">
-        {/* 左：ステータス */}
-        <section className="panel">
-          <div className="sectionTitle">ステータス</div>
-          <div className="statBox" aria-live="polite">
-            <div className="label">残り秒数</div>
-            <div className="statValue">{remainingLabel}</div>
-          </div>
-          <div className="statBox" aria-live="polite">
-            <div className="label">CPS</div>
-            <div className="statValue">{cps}</div>
-          </div>
-          <div className="statBox">
-            <div className="label">合計クリック数</div>
-            <div className="statValue">{clicks}</div>
-          </div>
-
-          {phase === 'finished' && (
-            <div className="statBox">
-              <div className="label">結果</div>
-              <div className="resultRow">
-                <span className="badge">計測時間</span>
-                <strong>
-                  {mode === 'practice' ? '—' :
-                   mode === 'casual' ? `${Math.max(1, Math.floor(casualDurationSec))}s` :
-                   `${RANKED_DURATION_SEC}s`}
-                </strong>
-              </div>
-              <div className="resultRow">
-                <span className="badge">平均CPS</span>
-                <strong>{avgCps}</strong>
-              </div>
+    <>
+      <Masthead />
+      <main className="wrap">
+        <section className="game" aria-label="クリック速度測定">
+          <div className="toolbar">
+            <div className="modes" role="group" aria-label="モード">
+              {modes.map(({ id, label }) => (
+                <button key={id} aria-pressed={mode === id} disabled={saving} onClick={() => changeMode(id)}>
+                  {label}
+                </button>
+              ))}
             </div>
-          )}
-        </section>
-
-        {/* 中央：クリック領域（常に同じ位置・サイズ） */}
-        <section className="panel">
-          <div className="sectionTitle">クリック領域</div>
-          <div className="clickWrap">
-            {/* カウントダウン表示 */}
-            {phase === 'countdown' && (
-              <div className="countOverlay">{countdown}</div>
+            {mode === 'casual' && (
+              <div className="settings">
+                <label>計測
+                  <input type="number" disabled={active} min="1" max="600" value={seconds}
+                    onChange={e => setSeconds(e.target.value)} required />秒
+                </label>
+                <label>カウントダウン
+                  <input type="number" disabled={active} min="0" max="10" value={delay}
+                    onChange={e => setDelay(e.target.value)} required />秒
+                </label>
+                {!valid && <p role="alert">計測時間は1〜600秒、カウントダウンは0〜10秒の整数を入力してください。</p>}
+              </div>
             )}
-            <div
-              className={`clickArea ${phase === 'running' ? '' : 'disabled'}`}
-              role="button"
-              aria-label="クリック領域"
-              tabIndex={0}
-              onPointerDown={handlePointerDown}
-            >
-              {phase === 'running' ? 'Click!' : '準備完了'}
-            </div>
-            <div className="note">※ 測定中のみカウントされます</div>
           </div>
-        </section>
-
-        {/* 右：コントロール＆RankedはLB */}
-        <section className="panel controls">
-          <div className="sectionTitle">コントロール</div>
-
-          {mode === 'casual' && (phase === 'setup' || phase === 'finished') && (
-            <>
-              <label className="label">計測時間（秒）</label>
-              <input
-                className="input"
-                type="number"
-                min={1}
-                max={600}
-                value={casualDurationSec}
-                onChange={e => setCasualDurationSec(parseInt(e.target.value || '1', 10))}
-              />
-              <label className="label">カウントダウン（秒）</label>
-              <input
-                className="input"
-                type="number"
-                min={0}
-                max={10}
-                value={casualCdSec}
-                onChange={e => setCasualCdSec(parseInt(e.target.value || '0', 10))}
-              />
-            </>
-          )}
-
-          <div style={{height:8}} />
-
-          <div className="row">
-            <button className="btn primary" disabled={!canStart} onClick={startRun}>
-              {phase === 'finished' ? 'もう一度' : '開始'}
-            </button>
-            <button className="btn danger" onClick={retry}>リトライ</button>
+          <div className={`arena ${run.phase}`}>
+            {finished ? (
+              <div className="result">
+                <h2>計測終了</h2>
+                <strong>{average} <span>CPS</span></strong>
+                <p>{(elapsed / 1000).toFixed(2)}秒間で {run.clicks} クリック</p>
+                {ranked && (saved ? (
+                  <p className="success" role="status">
+                    <CheckCircle2 size={19} />登録しました{saved.rank && `（登録時の順位は${saved.rank}位）`}
+                  </p>
+                ) : (
+                  <ScoreForm clicks={run.clicks} onSaved={setSaved} saving={saving} setSaving={setSaving} />
+                ))}
+              </div>
+            ) : (
+              <button className="clickArea" aria-label="クリック領域" disabled={!valid}
+                onContextMenu={event => event.preventDefault()}
+                onPointerDown={event => {
+                  if (event.button === 0 && event.isPrimary) hit();
+                }}
+                onKeyDown={event => { if (event.repeat) event.preventDefault(); }}
+                onClick={event => { if (event.detail === 0) hit(); }}>
+                {counting ? (
+                  <strong className="countdown" aria-live="polite">{Math.ceil((run.startsAt - run.now) / 1000)}</strong>
+                ) : running ? (
+                  <>
+                    <strong className="counter">{run.clicks}</strong>
+                    <span className="hint">ここを連打！</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="sprinter" aria-hidden="true" />
+                    <strong>クリックして開始</strong>
+                    <span className="hint">{practice ? '時間制限なし・好きなタイミングで停止' :
+                      valid ? `${(durationMs ?? 0) / 1000}秒間の計測・カウントダウン${delaySec}秒` : '設定を確認してください'}</span>
+                  </>
+                )}
+              </button>
+            )}
+            {active && run.durationMs !== null && (
+              <div className="progress" style={{ transform: `scaleX(${1 - elapsed / run.durationMs})` }} />
+            )}
           </div>
 
-          {showLb && (
-            <>
-              <div style={{height:12}} />
-              <div className="sectionTitle">リーダーボード</div>
-              <table className="leaderboard" aria-label="リーダーボード">
-                <thead>
-                  <tr><th>#</th><th>名前</th><th>CPS</th><th>クリック</th><th>日時</th></tr>
-                </thead>
-                <tbody>
-                  {lb.map((r, i) => (
-                    <tr key={r.id}>
-                      <td>{i+1}</td>
-                      <td>{r.name}</td>
-                      <td>{r.cps.toFixed(2)}</td>
-                      <td>{r.clicks}</td>
-                      <td>{new Date(r.createdAt).toLocaleString()}</td>
-                    </tr>
-                  ))}
-                  {lb.length === 0 && (
-                    <tr><td colSpan={5}>記録がありません</td></tr>
-                  )}
-                </tbody>
-              </table>
-
-              {phase === 'finished' && (
-                <>
-                  <div style={{height:12}} />
-                  <div className="sectionTitle">結果の登録</div>
-                  <label className="label">名前（20文字まで）</label>
-                  <input
-                    className="input"
-                    value={name}
-                    onChange={e=>setName(e.target.value)}
-                    maxLength={20}
-                    placeholder="例: 名無し"
-                  />
-                  <div style={{height:8}} />
-                  <button className="btn accent" disabled={saving} onClick={onSaveScore}>
-                    {saving ? '保存中…' : 'リーダーボードに登録'}
-                  </button>
-                  {errorMsg && <div className="note" style={{color:'salmon'}}>{errorMsg}</div>}
-                </>
+          <div className="instruments">
+            <dl className="stats">
+              <div className="speed">
+                <dt>{finished ? '平均CPS' : '現在のCPS'}</dt>
+                <dd>
+                  {currentCps}<span>CPS</span>
+                  <Gauge cps={Number(currentCps)} />
+                </dd>
+              </div>
+              <div className="reading">
+                <dt>合計クリック数</dt>
+                <dd>{run.clicks}<span>回</span></dd>
+              </div>
+              <div className="reading">
+                <dt>{practice ? '経過時間' : '残り時間'}</dt>
+                <dd>{valid || finished ? (time / 1000).toFixed(1) : '—'}<span>秒</span></dd>
+              </div>
+            </dl>
+            <div className="controls">
+              {practice && running ? (
+                <button className="primary" onClick={() => dispatch({ type: 'stop', now: performance.now() })}>
+                  <Square size={16} fill="currentColor" />停止
+                </button>
+              ) : (
+                <button className="primary" disabled={active || !valid || saving} onClick={() => start()}>
+                  <Play size={17} fill="currentColor" />
+                  {counting ? 'カウントダウン中' : running ? '計測中' : finished ? 'もう一度' : '開始'}
+                </button>
               )}
-            </>
-          )}
-
-          {mode === 'ranked' && phase === 'prestart' && (
-            <div className="note">※ Rankedは計測時間60秒 / カウントダウン3秒で固定です</div>
-          )}
+              <button className="secondary" disabled={saving || run.phase === 'idle'} onClick={reset}>
+                <RotateCcw size={18} />リセット
+              </button>
+            </div>
+          </div>
         </section>
+        <Leaderboard saved={saved} onChallenge={ranked ? undefined : challenge} />
       </main>
-    </div>
+    </>
   );
 }

@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CPS測定アプリ
 
-## Getting Started
+クリック速度を測定する Next.js アプリです。CPS は1秒あたりのクリック数です。
 
-First, run the development server:
+## 開発
 
-```bash
+Node.js 22.13 以上（推奨 24）と npm を使用します。標準の `node:sqlite` を使うので、別のデータベースサーバーや API キーは不要です。
+
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+ブラウザで http://localhost:3000 を開きます。別の端末から使う場合は HTTPS で配信してください。登録の重複を防ぐ ID の生成に `crypto.randomUUID()` を使います。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **練習** は時間無制限です。「停止」で開始からの平均 CPS を確認できます。
+- **フリープレイ** は計測時間を1〜600秒、カウントダウンを0〜10秒で設定できます。
+- **ランキング** は3秒のカウントダウン後、10秒間のクリック数を測ります。終了後に名前を入力して登録すると、その時点の順位が表示されます。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+計測中の CPS は直近1秒間のクリック数です。カウントダウンなしでクリック領域から始めた場合、最初のクリックも含みます。リセットやモードの切り替えで未登録の結果は消えます。
 
-## Learn More
+## ランキングと保存先
 
-To learn more about Next.js, take a look at the following resources:
+既定では同じ Next.js サーバーの利用者で記録を共有します。上位15件を表示し、同点は同順位（1位、1位、3位）で、先に登録した記録から並べます。同じ名前の別のプレイも登録できます。更新ボタンで最新の順位を取得できます。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `POST /api/scores` は JSON の `name`（1〜20文字）、`clicks`（整数1〜1000）、`durationMs`（10000）、`runId`（計測ごとに異なる UUID v4）を受け取ります。サーバーが平均 CPS と順位を計算します。同じ内容と ID での再送は既存の記録を返します。
+- `GET /api/scores/top?limit=15` は順位付きの記録を返します。件数は1〜15件です。
+- SQLite ファイルは初回アクセス時に `.data/scores.sqlite` に作成されます。環境変数 `CPS_DB_PATH` でファイルパスを変更できます。デプロイ時には書き込み可能な永続ディスクを使用してください。ファイルが破棄される環境や複数台での運用には共有の保存先が必要です。
+- 既存の外部 API を使用する場合は、ビルド前に `NEXT_PUBLIC_API_BASE_URL` に互換 API のベース URL を設定してください。内蔵 API の利用時は設定不要です。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+名前とスコアは公開されます。クリック数は端末からの申告値です。入力検証と重複送信防止は行いますが、本人確認や自動クリックの検出は行いません。
 
-## Deploy on Vercel
+## 検証・本番起動
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```sh
+npm run lint
+npm test
+npm run build
+npm start
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+テストでは一時データベースを使用します。開発サーバーと本番ビルドは同じ `.next` を使うため、開発サーバーを停止してからビルドしてください。
